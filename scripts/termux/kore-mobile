@@ -1,0 +1,24 @@
+#!/data/data/com.termux/files/usr/bin/sh
+set -eu
+
+self="$0"
+if command -v readlink >/dev/null 2>&1; then
+  resolved="$(readlink -f "$self" 2>/dev/null || true)"
+  if [ -n "$resolved" ]; then
+    self="$resolved"
+  fi
+fi
+root="$(CDPATH= cd -- "$(dirname -- "$self")/../.." && pwd)"
+
+if [ -n "${KORE_PYTHON:-}" ]; then
+  py="$KORE_PYTHON"
+elif command -v python3 >/dev/null 2>&1; then
+  py="$(command -v python3)"
+elif [ -n "${PREFIX:-}" ] && [ -x "$PREFIX/bin/python3" ]; then
+  py="$PREFIX/bin/python3"
+else
+  echo "kore-mobile: python3 não encontrado. Instale com: pkg install python" >&2
+  exit 127
+fi
+
+exec "$py" "$root/src/kore_mobile.py" "$@"

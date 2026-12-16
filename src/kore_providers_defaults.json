@@ -1,0 +1,21 @@
+{
+  "xingchi": {
+    "name": "XingChi (OpenAI Responses)",
+    "package": "@ai-sdk/openai",
+    "settings": {
+      "baseURL": "https://api.xingchiapi.com/v1",
+      "apiKey": "COLOQUE_SUA_CHAVE_AQUI"
+    },
+    "headers": {
+      "x-openai-actor-authorization": "local-image-extension"
+    },
+    "models": {
+      "gpt-6.1-sol": {
+        "name": "GPT-6.1 Sol"
+      },
+      "gpt-6-astra": {
+        "name": "GPT-6 Astra"
+      }
+    }
+  }
+}

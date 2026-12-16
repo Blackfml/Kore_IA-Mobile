@@ -1,0 +1,6 @@
+<env>
+  Working directory: C:\workspace
+  Workspace root folder: C:\workspace
+  Is directory a git repo: yes
+  Platform: win32
+</env>
