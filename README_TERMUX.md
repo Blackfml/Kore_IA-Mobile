@@ -108,7 +108,21 @@ cd ~/Kore
 bash scripts/termux/install.sh
 ```
 
-O `install.sh` valida os checksums dos binários Android arm64 (`aether-android-arm64` e `usque-android-arm64`), dá permissão de execução e cria o link `$PREFIX/bin/kore-mobile`.
+### Opção C: instalador completo (bootstrap)
+
+Um único comando instala as dependências, o **OpenCode v2** (se estiver faltando) e o Kore:
+
+```bash
+# dentro do repositório já clonado
+bash scripts/termux/bootstrap.sh
+
+# ou direto da internet (clona e instala)
+curl -fsSL https://raw.githubusercontent.com/Blackfml/Kore_IA-Mobile/main/scripts/termux/bootstrap.sh | sh
+```
+
+Opções úteis: `--dir ~/Kore`, `--no-opencode`, `--no-termux-api`, `--start`. Ajuda: `bash scripts/termux/bootstrap.sh --help`.
+
+O `install.sh` valida os checksums dos binários Android arm64 (`aether-android-arm64` e `usque-android-arm64`), dá permissão de execução e cria o link `$PREFIX/bin/kore-mobile`. Ele também tenta instalar o OpenCode v2 automaticamente se o comando `opencode` não existir (use `KORE_SKIP_OPENCODE_INSTALL=1` para pular).
 
 ## 4. Usar
 

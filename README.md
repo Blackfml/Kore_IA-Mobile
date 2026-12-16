@@ -34,6 +34,16 @@ kore-mobile open
 Se preferir instalar o OpenCode manualmente, baixe o `.deb` `opencode_*_aarch64.deb` da
 [página de releases](https://github.com/Hope2333/opencode-termux/releases): `pkg install -y ./opencode_<VER>_aarch64.deb`.
 
+### Instalador completo (bootstrap)
+
+Um comando faz tudo (dependências + OpenCode v2 + Kore):
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Blackfml/Kore_IA-Mobile/main/scripts/termux/bootstrap.sh | sh
+```
+
+Ou, dentro do repo: `bash scripts/termux/bootstrap.sh` (opções: `--dir`, `--no-opencode`, `--start`, `--help`).
+
 ## Documentação
 
 O guia completo (requisitos, comandos, portas, configuração, autostart e solução de problemas) está em [`README_TERMUX.md`](README_TERMUX.md).

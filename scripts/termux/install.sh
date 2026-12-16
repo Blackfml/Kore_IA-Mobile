@@ -30,12 +30,48 @@ rm -f "$prefix/bin/kore-mobile"
 ln -s "$root/scripts/termux/kore-mobile" "$prefix/bin/kore-mobile"
 
 missing=0
-for cmd in python3 bun opencode; do
+for cmd in python3 bun; do
   if ! command -v "$cmd" >/dev/null 2>&1 && [ ! -x "$prefix/bin/$cmd" ]; then
     echo "Aviso: $cmd não encontrado no PATH. Consulte docs/TERMUX.md." >&2
     missing=1
   fi
 done
+
+# OpenCode v2 é obrigatório: instala automaticamente se ausente ou em versão errada.
+opencode_ok=0
+if command -v opencode >/dev/null 2>&1 || [ -x "$prefix/bin/opencode" ]; then
+  oc_ver="$(opencode --version 2>/dev/null || true)"
+  case "$oc_ver" in
+    2.*) opencode_ok=1 ;;
+    *) echo "Aviso: OpenCode encontrado, mas versão '$oc_ver' não é a v2 esperada." >&2 ;;
+  esac
+fi
+if [ "$opencode_ok" -ne 1 ]; then
+  if [ "${KORE_SKIP_OPENCODE_INSTALL:-0}" = "1" ]; then
+    echo "OpenCode v2 ausente. Instale manualmente (veja README_TERMUX.md)." >&2
+    missing=1
+  else
+    echo "OpenCode v2 não encontrado. Instalando via Hope2333/opencode-termux..." >&2
+    if command -v curl >/dev/null 2>&1; then
+      curl -fsSL https://hope2333.github.io/repo/install.sh | sh -s -- --install opencode || true
+    elif command -v wget >/dev/null 2>&1; then
+      wget -qO- https://hope2333.github.io/repo/install.sh | sh -s -- --install opencode || true
+    else
+      echo "curl/wget não encontrados; instale o OpenCode manualmente." >&2
+    fi
+    if command -v opencode >/dev/null 2>&1; then
+      oc_ver="$(opencode --version 2>/dev/null || true)"
+      case "$oc_ver" in
+        2.*) opencode_ok=1; echo "OpenCode v$oc_ver instalado." ;;
+      esac
+    fi
+    if [ "$opencode_ok" -ne 1 ]; then
+      echo "Falha ao instalar o OpenCode automaticamente. Instale manualmente (README_TERMUX.md)." >&2
+      missing=1
+    fi
+  fi
+fi
+
 if ! command -v termux-open-url >/dev/null 2>&1; then
   echo "Dica: instale termux-api para abrir a PWA automaticamente (pkg install termux-api)." >&2
 fi
