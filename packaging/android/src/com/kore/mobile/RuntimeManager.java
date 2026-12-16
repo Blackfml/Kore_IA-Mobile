@@ -128,23 +128,31 @@ public final class RuntimeManager {
         }
         try {
             org.json.JSONObject root = new org.json.JSONObject(readText(cfgJson));
-            org.json.JSONObject provider = root.optJSONObject("provider");
-            if (provider == null) {
-                return;
-            }
             String baseUrl = "http://127.0.0.1:" + GATEWAY_PORT + "/v1";
             boolean changed = false;
-            org.json.JSONObject opennexus = provider.optJSONObject("opennexus");
-            if (opennexus != null) {
-                org.json.JSONObject options = opennexus.optJSONObject("options");
-                if (options != null && options.has("baseURL")) {
-                    options.put("baseURL", baseUrl);
+            boolean hasOpennexus = false;
+            for (String key : new String[] {"provider", "providers"}) {
+                org.json.JSONObject provider = root.optJSONObject(key);
+                if (provider == null) {
+                    continue;
+                }
+                if (stripGatewayOpencode(provider, baseUrl)) {
                     changed = true;
                 }
-                if (!root.has("model")) {
-                    root.put("model", "opennexus/deepseek-v4.1-flash-free");
-                    changed = true;
+                org.json.JSONObject opennexus = provider.optJSONObject("opennexus");
+                if (opennexus != null) {
+                    hasOpennexus = true;
+                    org.json.JSONObject options = opennexus.optJSONObject(
+                            "providers".equals(key) ? "settings" : "options");
+                    if (options != null && options.has("baseURL")) {
+                        options.put("baseURL", baseUrl);
+                        changed = true;
+                    }
                 }
+            }
+            if (hasOpennexus && !root.has("model")) {
+                root.put("model", "opennexus/deepseek-v4.1-flash-free");
+                changed = true;
             }
             if (!root.has("default_agent")
                     && new File(configDir(context), "agents/ayron.md").isFile()) {
@@ -156,6 +164,30 @@ public final class RuntimeManager {
             }
         } catch (Exception ignored) {
         }
+    }
+
+    private static boolean stripGatewayOpencode(org.json.JSONObject provider, String baseUrl) {
+        org.json.JSONObject opencode = provider.optJSONObject("opencode");
+        if (opencode == null) {
+            return false;
+        }
+        String url = providerBaseUrl(opencode);
+        String alt = baseUrl.replace("127.0.0.1", "localhost");
+        if (url == null || !(url.equals(baseUrl) || url.equals(alt))) {
+            return false;
+        }
+        provider.remove("opencode");
+        return true;
+    }
+
+    private static String providerBaseUrl(org.json.JSONObject entry) {
+        org.json.JSONObject sub = entry.optJSONObject("options");
+        if (sub == null) {
+            sub = entry.optJSONObject("settings");
+        }
+        String url = sub == null ? "" : sub.optString("baseURL", "");
+        url = url.trim();
+        return url.isEmpty() ? null : url;
     }
 
     private static void extractRuntime(Context context, File usr, File home, File config,
