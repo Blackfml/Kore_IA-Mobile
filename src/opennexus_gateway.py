@@ -32,6 +32,7 @@ from ouc_common import DEST_DIR, EGRESS_EPOCH_FILE, LANE_DIR, OPENCODE_DATA_DIR,
 import kore_bridge
 import kore_common
 import kore_platform
+import kore_providers
 import kore_wire
 import opennexus_context
 import opennexus_impersonate
@@ -297,6 +298,91 @@ def _available_models() -> list[str]:
     except Exception:  # noqa: BLE001
         pass
     found.extend(DEFAULT_FREE_MODELS)
+    return opennexus_context.dedupe_catalog(found)
+
+
+_PROVIDER_CACHE: dict[str, Any] = {"at": 0.0, "items": []}
+_PROVIDER_LOCK = threading.Lock()
+
+
+def _config_providers_enabled() -> bool:
+    """Providers com chave do config do OpenCode só são usados se habilitados.
+
+    Desligado por padrão: o gateway usa apenas o lane `opencode` (free). Ligue com
+    a setting ``gateway_config_providers`` ou a env ``KORE_GATEWAY_CONFIG_PROVIDERS=1``.
+    """
+    raw = os.environ.get("KORE_GATEWAY_CONFIG_PROVIDERS")
+    if raw is not None:
+        return raw.strip().lower() in ("1", "true", "yes", "on")
+    try:
+        return bool(kore_common.load_settings().get("gateway_config_providers", False))
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def _config_upstreams() -> list[dict[str, Any]]:
+    """Providers do config do OpenCode (baseURL + apiKey real), com cache curto."""
+    if not _config_providers_enabled():
+        return []
+    now = time.time()
+    with _PROVIDER_LOCK:
+        if now - float(_PROVIDER_CACHE.get("at") or 0.0) < 30.0:
+            return list(_PROVIDER_CACHE.get("items") or [])
+    try:
+        items = kore_providers.config_upstreams()
+    except Exception:  # noqa: BLE001
+        items = []
+    with _PROVIDER_LOCK:
+        _PROVIDER_CACHE["at"] = now
+        _PROVIDER_CACHE["items"] = items
+    return list(items)
+
+
+def _provider_for_model(model: str) -> dict[str, Any] | None:
+    clean = str(model or "").strip()
+    if not clean:
+        return None
+    for up in _config_upstreams():
+        if clean in (up.get("models") or []):
+            return up
+    return None
+
+
+def _provider_steps(requested: str) -> list[dict[str, Any]]:
+    """Steps de upstream para providers do config, do mais específico ao genérico."""
+    steps: list[dict[str, Any]] = []
+    seen: set[tuple[str, str]] = set()
+    for up in _config_upstreams():
+        models = up.get("models") or []
+        candidates: list[str] = []
+        if requested and requested in models:
+            candidates.append(requested)
+        if models:
+            candidates.append(models[0])
+        for model in candidates:
+            key = (str(up.get("id") or ""), model)
+            if key in seen:
+                continue
+            seen.add(key)
+            steps.append({
+                "url": str(up.get("base_url") or "").rstrip("/") + "/chat/completions",
+                "auth": "Bearer " + str(up.get("api_key") or ""),
+                "model": model,
+                "degrade": False,
+                "rotate": False,
+                "tier": "provider",
+                "provider_id": str(up.get("id") or ""),
+                "direct": True,
+                "is_primary_model": False,
+            })
+    return steps
+
+
+def _all_models() -> list[str]:
+    """Modelos anunciados pelo gateway: free do zen + providers do config do OpenCode."""
+    found = list(_available_models())
+    for up in _config_upstreams():
+        found.extend(str(m) for m in (up.get("models") or []))
     return opennexus_context.dedupe_catalog(found)
 
 
@@ -930,6 +1016,15 @@ def _build_attempt_plan(
     # Reserve 1 slot within max_attempts for the final degraded step when max_attempts >= 2.
     normal_ceiling = max(1, max_attempts - 1) if max_attempts >= 2 else 1
 
+    # Providers com API key real do config do OpenCode. Se o modelo pedido pertence a um
+    # deles, ele é tentado primeiro (não gasta cota do zen free).
+    provider_steps: list[dict[str, Any]] = []
+    if endpoint != "responses":
+        provider_steps = _provider_steps(requested)
+        if requested and _provider_for_model(requested) is not None and provider_steps:
+            plan.append(provider_steps[0])
+            provider_steps = provider_steps[1:]
+
     if primary_open and requested and not _is_in_cooldown(requested):
         plan.append({"url": primary_url, "auth": PRIMARY_AUTH_HEADER, "model": requested,
                      "degrade": False, "rotate": False, "tier": "primary", "is_primary_model": True})
@@ -948,6 +1043,10 @@ def _build_attempt_plan(
         if len(plan) < max_attempts and (plan or not _is_in_cooldown(fallback_m)):
             plan.append({"url": primary_url, "auth": PRIMARY_AUTH_HEADER, "model": fallback_m,
                          "degrade": True, "rotate": False, "tier": "primary", "is_primary_model": (len(plan) == 0)})
+
+    # Providers do config do OpenCode (chaves reais) antes dos backends keyless.
+    for step in provider_steps:
+        plan.append(step)
 
     # Neutral keyless backends as final cascade (chat completions only, when enabled)
     if endpoint != "responses" and bool(settings.get("gateway_keyless_fallback", True)):
@@ -1046,7 +1145,7 @@ class _GatewayHandler(BaseHTTPRequestHandler):
             now = int(time.time())
             items = [
                 {"id": m, "object": "model", "created": now, "owned_by": "opennexus"}
-                for m in _available_models()
+                for m in _all_models()
             ]
             return self._send_json(200, {"object": "list", "data": items})
         return self._send_json(404, {"error": {"message": f"Not found: {path}", "type": "invalid_request_error"}})
@@ -1189,7 +1288,7 @@ class _GatewayHandler(BaseHTTPRequestHandler):
             body_bytes = json.dumps(payload_step, ensure_ascii=False).encode("utf-8")
             if _UPSTREAM_OVERRIDE:
                 proxy_url = None
-            elif step.get("degrade") and step.get("backend") and allow_direct:
+            elif allow_direct and (step.get("direct") or (step.get("degrade") and step.get("backend"))):
                 proxy_url = None
             else:
                 proxy_url = _active_proxy_url() or (initial_proxy if attempt_num == 1 else None)
@@ -1610,7 +1709,7 @@ def provider_config(port: int | None = None, *, v2: bool = True) -> dict[str, An
     """Build the opencode.json provider block pointing ``opencode`` and ``opennexus`` at this gateway."""
     p = port if port is not None else _running_port()
     base_url = f"http://{DEFAULT_HOST}:{p}/v1"
-    models_map = {m: {"name": m} for m in _available_models()}
+    models_map = {m: {"name": m} for m in _all_models()}
     if v2:
         return {
             "providers": {

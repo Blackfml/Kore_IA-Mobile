@@ -78,6 +78,7 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     "gateway_tls_impersonate": True,
     "gateway_context_sanitize": True,
     "gateway_keyless_fallback": True,
+    "gateway_config_providers": False,
     "gateway_inplace_reset": True,
     "gateway_inplace_retries": 1,
     "gateway_persona": "",

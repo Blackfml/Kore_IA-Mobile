@@ -113,6 +113,60 @@ def _read_json(path: Path, invalid: Any = None) -> Any:
     return value
 
 
+def _strip_jsonc(text: str) -> str:
+    """Remove // and /* */ comments plus trailing commas, preserving string contents."""
+    out: list[str] = []
+    i = 0
+    n = len(text)
+    in_string = False
+    while i < n:
+        ch = text[i]
+        if in_string:
+            out.append(ch)
+            if ch == "\\" and i + 1 < n:
+                out.append(text[i + 1])
+                i += 2
+                continue
+            if ch == '"':
+                in_string = False
+            i += 1
+            continue
+        if ch == '"':
+            in_string = True
+            out.append(ch)
+            i += 1
+            continue
+        if ch == "/" and i + 1 < n and text[i + 1] == "/":
+            i += 2
+            while i < n and text[i] not in "\r\n":
+                i += 1
+            continue
+        if ch == "/" and i + 1 < n and text[i + 1] == "*":
+            i += 2
+            while i + 1 < n and not (text[i] == "*" and text[i + 1] == "/"):
+                i += 1
+            i += 2
+            continue
+        out.append(ch)
+        i += 1
+    stripped = "".join(out)
+    return re.sub(r",(\s*[}\]])", r"\1", stripped)
+
+
+def _read_jsonc(path: Path, invalid: Any = None) -> Any:
+    """Read a JSON/JSONC file (OpenCode configs may contain comments)."""
+    try:
+        raw = path.read_text(encoding="utf-8")
+    except OSError:
+        return {}
+    if not raw.strip():
+        return {}
+    try:
+        return json.loads(_strip_jsonc(raw))
+    except (ValueError, TypeError):
+        return invalid
+
+
 def _is_id(value: str) -> bool:
     return bool(re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", value or ""))
 
@@ -151,8 +205,13 @@ def _config_layout(data: dict[str, Any]) -> tuple[str, str]:
     return "providers", "settings"
 
 
+def _config_data() -> dict[str, Any]:
+    data = _read_jsonc(config_path(), {})
+    return data if isinstance(data, dict) else {}
+
+
 def _providers_in_config() -> dict[str, Any]:
-    data = _read_json(config_path(), {})
+    data = _config_data()
     if not isinstance(data, dict):
         return {}
     root, sub = _config_layout(data)
@@ -172,8 +231,36 @@ def _providers_in_config() -> dict[str, Any]:
     return out
 
 
+def config_upstreams() -> list[dict[str, Any]]:
+    """Providers do config do OpenCode com API key real, para uso como upstream.
+
+    Ignora o gateway local (loopback), chaves-placeholder e providers sem baseURL/API key.
+    Não expõe o valor da chave fora deste dict (uso interno do gateway).
+    """
+    placeholder = {"public", "kore-local-gateway", "opennexus-local", "kore-local"}
+    out: list[dict[str, Any]] = []
+    for provider_id, block in _providers_in_config().items():
+        settings = _settings(block)
+        base = str(settings.get("baseURL") or "").strip()
+        key = str(settings.get("apiKey") or "").strip()
+        if not base or not key or key.lower() in placeholder:
+            continue
+        lowered = base.lower()
+        if "127.0.0.1" in lowered or "localhost" in lowered or "::1" in lowered:
+            continue
+        models = block.get("models")
+        model_ids = sorted(str(k) for k in models.keys()) if isinstance(models, dict) else []
+        out.append({
+            "id": str(provider_id),
+            "base_url": base.rstrip("/"),
+            "api_key": key,
+            "models": model_ids,
+        })
+    return out
+
+
 def _write_providers(providers: dict[str, dict[str, Any]]) -> bool:
-    data = _read_json(config_path(), {})
+    data = _config_data()
     if not isinstance(data, dict):
         data = {}
     root, sub = _config_layout(data)
