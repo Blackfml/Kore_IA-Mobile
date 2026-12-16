@@ -8,6 +8,7 @@ Este pacote permite rodar o **Kore + OpenCode v2 + gateway + daemon** no própri
 
 - Celular Android **arm64** (aarch64).
 - **Termux** instalado pelo F-Droid ou GitHub (a versão da Play Store é antiga).
+- **OpenCode v2 (`opencode`) instalado** — é obrigatório, o Kore não o inclui no Termux.
 - Internet para baixar pacotes e para os modelos free.
 - Opcional: **Termux:API** (abrir o navegador automaticamente pelo comando `kore-mobile open`).
 - Opcional: **Termux:Boot** (iniciar o Kore automaticamente ao ligar o aparelho).
@@ -18,11 +19,48 @@ Abra o Termux e rode:
 
 ```bash
 pkg update && pkg upgrade -y
-pkg install -y python python-psutil python-pillow bun opencode git termux-api
+pkg install -y python python-psutil python-pillow bun git termux-api
 
 python3 -m pip install --upgrade pip
 python3 -m pip install curl_cffi
 ```
+
+### 2.1 Instalar o OpenCode (obrigatório)
+
+O Kore usa o OpenCode como motor de modelos/agentes, mas **não o inclui no Termux**: você precisa instalar o binário `opencode` v2.
+
+Recomendado: os builds nativos para Termux do projeto **[Hope2333/opencode-termux](https://github.com/Hope2333/opencode-termux)**.
+
+**Opção A — instalador do projeto (mais fácil):**
+
+```bash
+curl -fsSL https://hope2333.github.io/repo/install.sh | sh -s -- --install opencode
+```
+
+**Opção B — baixar o `.deb` da release e instalar:**
+
+Olhe a release mais recente em <https://github.com/Hope2333/opencode-termux/releases> e instale o pacote `opencode_*_aarch64.deb`:
+
+```bash
+pkg install -y wget
+cd "$TMPDIR"
+# troque a URL pela release/arquivo mais recentes exibidos na página de releases
+wget https://github.com/Hope2333/opencode-termux/releases/download/<TAG>/opencode_<VER>_aarch64.deb
+pkg install -y ./opencode_<VER>_aarch64.deb
+```
+
+**Confirmar a instalação:**
+
+```bash
+opencode --version   # precisa ser v2.x (linha mainline)
+```
+
+Observações:
+
+- Use a linha **v2** (`opencode`). Os pacotes v1 antigos (`opencode1*`) **não** substituem o v2 no Kore Mobile.
+- Para atualizar depois: `pkg upgrade opencode`.
+- Alternativa: se o seu Termux tiver o pacote no TUR, `pkg install opencode -y` também funciona.
+- O Android precisa ser 9.0+ (API 28+) e o Termux deve ser o do F-Droid/GitHub.
 
 Conferindo as versões principais:
 

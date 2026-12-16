@@ -10,11 +10,19 @@ Pacote do **Kore Mobile + OpenCode v2 + gateway + daemon** para rodar no **Termu
 
 ## Instalação rápida
 
+> **O OpenCode v2 é obrigatório.** O Kore não o inclui no Termux; instale pelo projeto
+> [Hope2333/opencode-termux](https://github.com/Hope2333/opencode-termux) antes de continuar.
+
 ```bash
 pkg update && pkg upgrade -y
-pkg install -y python python-psutil python-pillow bun opencode git termux-api
+pkg install -y python python-psutil python-pillow bun git termux-api
 python3 -m pip install curl_cffi
 
+# 1) Instalar o OpenCode v2 (obrigatório) - builds nativos para Termux
+curl -fsSL https://hope2333.github.io/repo/install.sh | sh -s -- --install opencode
+opencode --version   # precisa ser v2.x
+
+# 2) Instalar o Kore
 git clone https://github.com/Blackfml/Kore_IA-Mobile.git ~/Kore
 cd ~/Kore
 bash scripts/termux/install.sh
@@ -22,6 +30,9 @@ bash scripts/termux/install.sh
 kore-mobile start --timeout 90
 kore-mobile open
 ```
+
+Se preferir instalar o OpenCode manualmente, baixe o `.deb` `opencode_*_aarch64.deb` da
+[página de releases](https://github.com/Hope2333/opencode-termux/releases): `pkg install -y ./opencode_<VER>_aarch64.deb`.
 
 ## Documentação
 
