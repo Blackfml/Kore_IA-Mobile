@@ -67,6 +67,7 @@ scripts/termux/      instalador e atalhos do Termux
 scripts/release/     verificação de checksums e metadados
 assets/              ícones PWA, branding, licenças, Aether/usque Android arm64
 docs/TERMUX.md       documentação técnica do port mobile
+packaging/android/   fonte do APK standalone (Java + build_apk.py)
 requirements.txt     dependências Python de referência
 README_TERMUX.md     guia de instalação e uso
 ```

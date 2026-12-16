@@ -17,3 +17,6 @@ sessions/
 *.pem
 .env
 .env.*
+packaging/android/build/
+packaging/android/debug.keystore
+*.idsig
