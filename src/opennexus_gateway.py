@@ -1706,19 +1706,16 @@ def status() -> dict[str, Any]:
 
 # ---------------------------------------------------------------- provider registration
 def provider_config(port: int | None = None, *, v2: bool = True) -> dict[str, Any]:
-    """Build the opencode.json provider block pointing ``opencode`` and ``opennexus`` at this gateway."""
+    """Build the opencode.json block for ``opennexus`` (Kore gateway) only.
+
+    The native ``opencode`` provider and all other providers are left untouched.
+    """
     p = port if port is not None else _running_port()
     base_url = f"http://{DEFAULT_HOST}:{p}/v1"
     models_map = {m: {"name": m} for m in _all_models()}
     if v2:
         return {
             "providers": {
-                "opencode": {
-                    "settings": {
-                        "baseURL": base_url,
-                        "apiKey": "public",
-                    },
-                },
                 "opennexus": {
                     "package": "@ai-sdk/openai-compatible",
                     "name": "OpenNexus Local Gateway",
@@ -1732,12 +1729,6 @@ def provider_config(port: int | None = None, *, v2: bool = True) -> dict[str, An
         }
     return {
         "provider": {
-            "opencode": {
-                "options": {
-                    "baseURL": base_url,
-                    "apiKey": "public",
-                },
-            },
             "opennexus": {
                 "npm": "@ai-sdk/openai-compatible",
                 "name": "OpenNexus Local Gateway",
@@ -1813,7 +1804,10 @@ def _strip_jsonc(text: str) -> str:
 
 
 def register_provider(path: str | Path | None = None, port: int | None = None) -> dict[str, Any]:
-    """Point provider ``opencode`` (and ``opennexus``) at http://127.0.0.1:<port>/v1 in opencode.json."""
+    """Point only the ``opennexus`` provider at http://127.0.0.1:<port>/v1.
+
+    Never modifies ``opencode`` or any other provider in the OpenCode config.
+    """
     target = Path(path) if path else _opencode_config_path()
     try:
         before = target.read_bytes() if target.is_file() else b""
@@ -1837,20 +1831,12 @@ def register_provider(path: str | Path | None = None, port: int | None = None) -
         nx_block = gen["opennexus"]
         base_url = str(nx_block[sub_key]["baseURL"])
 
-        for check_key in ("opencode", "opennexus"):
-            old_url = _extract_provider_base_url(prov.get(check_key))
-            if old_url and old_url != base_url and _local_base_alive(old_url):
-                _log(f"register_provider: live gateway already registered at {old_url}; keeping it")
-                return {"ok": True, "registered": True, "changed": False, "kept": True,
-                        "path": str(target), "baseURL": old_url}
+        old_url = _extract_provider_base_url(prov.get("opennexus"))
+        if old_url and old_url != base_url and _local_base_alive(old_url):
+            _log(f"register_provider: live gateway already registered at {old_url}; keeping it")
+            return {"ok": True, "registered": True, "changed": False, "kept": True,
+                    "path": str(target), "baseURL": old_url}
 
-        existing_oc = prov.get("opencode")
-        oc_entry = dict(existing_oc) if isinstance(existing_oc, dict) else {}
-        oc_sub = dict(oc_entry.get(sub_key)) if isinstance(oc_entry.get(sub_key), dict) else {}
-        oc_sub["baseURL"] = base_url
-        oc_sub.setdefault("apiKey", "public")
-        oc_entry[sub_key] = oc_sub
-        prov["opencode"] = oc_entry
         prov["opennexus"] = nx_block
 
         after_bytes = (json.dumps(data, indent=2, ensure_ascii=False) + "\n").encode("utf-8")
@@ -1869,8 +1855,8 @@ def register_provider(path: str | Path | None = None, port: int | None = None) -
                     before=before,
                     after=after_bytes,
                     kind="opencode-config",
-                    reason=f"Registrar {root_key}.opencode e {root_key}.opennexus apontando para o gateway local",
-                    changes=[f"{root_key}.opencode / {root_key}.opennexus -> {base_url}"],
+                    reason=f"Registrar {root_key}.opennexus apontando para o gateway local",
+                    changes=[f"{root_key}.opennexus -> {base_url}"],
                     revert=["Abra Configurações > Backups e clique em Reverter em opencode.json (gateway)."],
                     mode="complex",
                 )
@@ -1890,7 +1876,7 @@ def register_provider(path: str | Path | None = None, port: int | None = None) -
         finally:
             if tmp is not None:
                 tmp.unlink(missing_ok=True)
-        _log(f"registered {root_key}.opencode and {root_key}.opennexus in {target}")
+        _log(f"registered {root_key}.opennexus in {target}")
         return {"ok": True, "registered": True, "changed": True, "path": str(target), "baseURL": base_url}
     except Exception as exc:  # noqa: BLE001
         _log(f"register_provider failed: {exc}")
@@ -1898,7 +1884,7 @@ def register_provider(path: str | Path | None = None, port: int | None = None) -
 
 
 def unregister_provider(path: str | Path | None = None, port: int | None = None) -> dict[str, Any]:
-    """Remove local gateway routing from ``opencode`` and ``opennexus`` in opencode.json."""
+    """Remove only the ``opennexus`` provider from opencode.json (never touches ``opencode``)."""
     target = Path(path) if path else _opencode_config_path()
     if not target.is_file():
         return {"ok": True, "registered": False, "changed": False, "path": str(target)}
@@ -1911,38 +1897,18 @@ def unregister_provider(path: str | Path | None = None, port: int | None = None)
         own_url = f"http://{DEFAULT_HOST}:{port if port is not None else _running_port()}/v1"
         modified = False
 
-        for root_key, sub_key in (("providers", "settings"), ("provider", "options")):
+        for root_key in ("providers", "provider"):
             prov = parsed.get(root_key)
             if not isinstance(prov, dict):
                 continue
-            for check_key in ("opencode", "opennexus"):
-                old_url = _extract_provider_base_url(prov.get(check_key))
-                if old_url and old_url != own_url and _local_base_alive(old_url):
-                    _log(f"unregister_provider: {old_url} belongs to another live gateway; keeping it")
-                    return {"ok": True, "registered": True, "changed": False, "kept": True, "path": str(target)}
+            old_url = _extract_provider_base_url(prov.get("opennexus"))
+            if old_url and old_url != own_url and _local_base_alive(old_url):
+                _log(f"unregister_provider: {old_url} belongs to another live gateway; keeping it")
+                return {"ok": True, "registered": True, "changed": False, "kept": True, "path": str(target)}
 
             if "opennexus" in prov:
                 del prov["opennexus"]
                 modified = True
-
-            oc_entry = prov.get("opencode")
-            if isinstance(oc_entry, dict):
-                oc_url = _extract_provider_base_url(oc_entry)
-                if oc_url == own_url or _is_local_gateway_url(oc_url):
-                    oc_copy = dict(oc_entry)
-                    sub = dict(oc_copy.get(sub_key)) if isinstance(oc_copy.get(sub_key), dict) else {}
-                    sub.pop("baseURL", None)
-                    if sub.get("apiKey") == "public":
-                        sub.pop("apiKey", None)
-                    if sub:
-                        oc_copy[sub_key] = sub
-                    else:
-                        oc_copy.pop(sub_key, None)
-                    if oc_copy:
-                        prov["opencode"] = oc_copy
-                    else:
-                        del prov["opencode"]
-                    modified = True
 
             if not prov:
                 parsed.pop(root_key, None)
@@ -1961,7 +1927,7 @@ def unregister_provider(path: str | Path | None = None, port: int | None = None)
                 after=after_bytes,
                 kind="opencode-config",
                 reason="Remover roteamento local do gateway em opencode.json",
-                changes=["Removido override local de opencode / opennexus"],
+                changes=["Removido provider opennexus do gateway"],
                 revert=["Abra Configurações > Backups e clique em Reverter em opencode.json (gateway)."],
                 mode="complex",
             )

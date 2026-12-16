@@ -58,6 +58,7 @@ public class MainActivity extends Activity {
     private boolean pageShown = false;
     private volatile boolean proxyReady = false;
     private volatile boolean proxyChecking = false;
+    private volatile boolean opencodeReady = false;
     private long pollStartedAt = 0L;
     private long tokenSeenAt = 0L;
     private long lastProxyDiagAt = 0L;
@@ -118,7 +119,7 @@ public class MainActivity extends Activity {
                         new Thread(new Runnable() {
                             @Override
                             public void run() {
-                                final boolean up = RuntimeManager.isProxyUp();
+                                final boolean up = RuntimeManager.isOpencodeReady();
                                 handler.post(new Runnable() {
                                     @Override
                                     public void run() {
@@ -126,16 +127,18 @@ public class MainActivity extends Activity {
                                         if (!alive || pageShown) {
                                             return;
                                         }
+                                        opencodeReady = up;
                                         if (up) {
                                             proxyReady = true;
-                                            diag("proxy is up on port " + RuntimeManager.MOBILE_PORT);
+                                            diag("opencode ready on port " + RuntimeManager.OPENCODE_PORT);
                                             handler.removeCallbacks(pollRunnable);
                                             handler.postDelayed(pollRunnable, 150L);
                                         } else {
                                             long now = System.currentTimeMillis();
                                             if (now - lastProxyDiagAt > 5000L) {
                                                 lastProxyDiagAt = now;
-                                                diag("proxy not ready on port " + RuntimeManager.MOBILE_PORT);
+                                                diag("opencode not ready yet (proxy="
+                                                        + RuntimeManager.isProxyUp() + ")");
                                             }
                                             handler.postDelayed(pollRunnable, PROXY_RECHECK_DELAY_MS);
                                         }
@@ -408,6 +411,9 @@ public class MainActivity extends Activity {
         if (consecutiveFailures >= 2 && lastError != null && !lastError.isEmpty()) {
             return "Conectando ao Kore... (" + lastError + ")";
         }
+        if (tokenSeenAt > 0L && !opencodeReady) {
+            return "Iniciando o OpenCode...";
+        }
         return "Conectando ao Kore...";
     }
 
@@ -429,6 +435,7 @@ public class MainActivity extends Activity {
         handler.removeCallbacks(loadWatchdog);
         proxyReady = false;
         proxyChecking = false;
+        opencodeReady = false;
         pollStartedAt = System.currentTimeMillis();
         tokenSeenAt = 0L;
         setOverlay(message);
@@ -506,7 +513,8 @@ public class MainActivity extends Activity {
         out.append("Token file: ").append(tokenFile.getAbsolutePath())
                 .append(" exists=").append(tokenFile.isFile())
                 .append(" size=").append(tokenFile.length()).append('\n');
-        out.append("Proxy up: ").append(RuntimeManager.isProxyUp()).append('\n');
+        out.append("Proxy up: ").append(RuntimeManager.isProxyUp())
+                .append(" | OpenCode ready: ").append(opencodeReady).append('\n');
         out.append("Service status: ").append(KoreService.getStatus()).append('\n');
         out.append("State: pageShown=").append(pageShown)
                 .append(" loadingPage=").append(loadingPage)

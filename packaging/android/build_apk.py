@@ -17,8 +17,8 @@ SRC_JAVA = PACKAGING / "src"
 MANIFEST = PACKAGING / "AndroidManifest.xml"
 DIST = PROJECT / "dist"
 OUTPUT = DIST / "Kore.apk"
-VERSION_CODE = 10
-VERSION_NAME = "1.0.9"
+VERSION_CODE = 11
+VERSION_NAME = "1.0.10"
 TERMUX_PREFIX = Path(os.environ.get("PREFIX") or sys.prefix)
 HOME = Path.home()
 

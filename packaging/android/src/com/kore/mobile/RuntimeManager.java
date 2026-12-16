@@ -7,8 +7,10 @@ import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.net.HttpURLConnection;
 import java.net.InetSocketAddress;
 import java.net.Socket;
+import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -22,7 +24,7 @@ public final class RuntimeManager {
     public static final int OPENCODE_PORT = 42989;
     public static final int DAEMON_PORT = 42990;
     public static final int GATEWAY_PORT = 4299;
-    private static final String RUNTIME_VERSION = "7";
+    private static final String RUNTIME_VERSION = "8";
     private static final String TERMUX_PREFIX = "/data/data/com.termux/files/usr";
 
     public interface Progress {
@@ -341,6 +343,46 @@ public final class RuntimeManager {
             return true;
         } catch (IOException exc) {
             return false;
+        }
+    }
+
+    public static boolean isOpencodeReady() {
+        HttpURLConnection conn = null;
+        try {
+            URL url = new URL("http://127.0.0.1:" + MOBILE_PORT + "/__kore/health");
+            conn = (HttpURLConnection) url.openConnection();
+            conn.setConnectTimeout(1000);
+            conn.setReadTimeout(1600);
+            conn.setRequestProperty("Accept", "application/json");
+            int code = conn.getResponseCode();
+            if (code != 200) {
+                return false;
+            }
+            InputStream in = conn.getInputStream();
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            byte[] buffer = new byte[4096];
+            int read;
+            while ((read = in.read(buffer)) > 0) {
+                out.write(buffer, 0, read);
+                if (out.size() > 65536) {
+                    break;
+                }
+            }
+            in.close();
+            org.json.JSONObject data = new org.json.JSONObject(out.toString("UTF-8"));
+            if (!data.optBoolean("ok", false)) {
+                return false;
+            }
+            if (!data.has("opencode_ready")) {
+                return true;
+            }
+            return data.optBoolean("opencode_ready", false);
+        } catch (Throwable ignored) {
+            return false;
+        } finally {
+            if (conn != null) {
+                conn.disconnect();
+            }
         }
     }
 

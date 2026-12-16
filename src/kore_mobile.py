@@ -91,6 +91,7 @@ _STRIP_UPGRADE_REQUEST = {
 }
 _CSP_DAEMON_DIRECTIVES = ("script-src", "img-src", "media-src", "connect-src", "font-src", "style-src")
 _PROXY_TIMEOUT = 300.0
+_NAVIGATION_WAIT_S = 8.0
 
 _SERVICE_WORKER_JS = r"""// Kore Mobile service worker: network-only with an offline navigation fallback.
 self.addEventListener('install', function () {
@@ -1114,6 +1115,40 @@ class _MobileProxyHandler(BaseHTTPRequestHandler):
         _write_log(f"proxy: upstream indisponível: {detail}", level="warn")
         self._send_json(502, {"ok": False, "error": "upstream_unavailable"}, head_only=head_only)
 
+    def _is_navigation_request(self) -> bool:
+        accept = (self.headers.get("Accept") or "").lower()
+        if "text/html" in accept:
+            return True
+        parsed = urllib.parse.urlsplit(self.path)
+        return parsed.path in ("/", "/index.html")
+
+    def _send_starting_page(self, *, head_only: bool = False) -> None:
+        html = (
+            "<!doctype html><html lang='pt-BR'><meta charset='utf-8'>"
+            "<meta name='viewport' content='width=device-width,initial-scale=1'>"
+            "<meta http-equiv='refresh' content='2'>"
+            "<title>Kore</title>"
+            "<body style='margin:0;background:#080808;color:#e8edf5;font:16px system-ui;"
+            "display:grid;place-items:center;min-height:100vh'>"
+            "<div style='max-width:420px;padding:24px;text-align:center'>"
+            "<h1 style='font-size:20px'>Iniciando o OpenCode…</h1>"
+            "<p>O Kore está subindo o OpenCode. Esta página recarrega sozinha.</p>"
+            "</div></body></html>"
+        ).encode("utf-8")
+        self._send_bytes(
+            503,
+            "text/html; charset=utf-8",
+            html,
+            extra=[("Retry-After", "2")],
+            head_only=head_only,
+        )
+
+    def _send_proxy_failure(self, exc: object, method: str, *, head_only: bool = False) -> None:
+        if method in ("GET", "HEAD") and self._is_navigation_request():
+            self._send_starting_page(head_only=head_only)
+            return
+        self._send_bad_gateway(str(exc), head_only=head_only)
+
     def _login_redirect(self) -> None:
         parsed = urllib.parse.urlsplit(self.path)
         qs = urllib.parse.parse_qs(parsed.query)
@@ -1157,6 +1192,7 @@ class _MobileProxyHandler(BaseHTTPRequestHandler):
             return True
 
         if path == "/__kore/health":
+            oc = check_opencode(self.config, self.server.opencode_password, timeout=0.4)
             self._send_json(
                 200,
                 {
@@ -1166,6 +1202,8 @@ class _MobileProxyHandler(BaseHTTPRequestHandler):
                     "mobile_port": self.server.mobile_port,
                     "opencode_port": self.config.opencode_port,
                     "daemon_port": self.config.daemon_port,
+                    "opencode_ready": bool(oc.get("ok")),
+                    "opencode_error": str(oc.get("error") or ""),
                 },
                 cache="no-store",
                 head_only=head_only,
@@ -1322,6 +1360,12 @@ class _MobileProxyHandler(BaseHTTPRequestHandler):
         body, has_body = self._read_body()
         upstream_headers = self._upstream_headers()
         headers_sent = False
+        if method in ("GET", "HEAD") and self._is_navigation_request():
+            deadline = time.monotonic() + _NAVIGATION_WAIT_S
+            while time.monotonic() < deadline:
+                if check_opencode(self.config, self.server.opencode_password, timeout=0.35).get("ok"):
+                    break
+                time.sleep(0.25)
         conn = http.client.HTTPConnection(
             self.config.host,
             self.config.opencode_port,
@@ -1338,7 +1382,7 @@ class _MobileProxyHandler(BaseHTTPRequestHandler):
         except Exception as exc:
             with contextlib.suppress(Exception):
                 conn.close()
-            self._send_bad_gateway(str(exc), head_only=head_only)
+            self._send_proxy_failure(exc, method, head_only=head_only)
             return
 
         try:
@@ -1435,7 +1479,7 @@ class _MobileProxyHandler(BaseHTTPRequestHandler):
             self.close_connection = True
             if not headers_sent:
                 with contextlib.suppress(Exception):
-                    self._send_bad_gateway(str(exc), head_only=head_only)
+                    self._send_proxy_failure(exc, method, head_only=head_only)
         finally:
             with contextlib.suppress(Exception):
                 conn.close()

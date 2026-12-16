@@ -177,7 +177,7 @@ O proxy escuta só em `127.0.0.1`. Para acesso remoto use SSH ou `adb forward` c
 - Logs: `~/.local/share/Kore/mobile/mobile.log`, `opencode.log`, `daemon.log` e `~/.local/share/Kore/logs/`
 - Segredos locais (criados com permissão 600): `mobile/opencode_password` e `mobile/access.token`
 
-Para trocar o modelo/provider, edite `~/.config/opencode1/opencode/opencode.json(c)` ou configure pela interface. O gateway local registra os providers `opencode` e `opennexus` automaticamente. O arquivo `src/kore_providers_defaults.json` deste pacote veio com a chave do provider XingChi substituída por `COLOQUE_SUA_CHAVE_AQUI`; coloque sua própria chave se quiser usar esse provider.
+Para trocar o modelo/provider, edite `~/.config/opencode1/opencode/opencode.json(c)` ou configure pela interface. O gateway local registra **apenas** o provider `opennexus` (do Kore); o provider nativo `opencode` e os demais providers do seu config não são alterados. O arquivo `src/kore_providers_defaults.json` deste pacote veio com a chave do provider XingChi substituída por `COLOQUE_SUA_CHAVE_AQUI`; coloque sua própria chave se quiser usar esse provider.
 
 ## 6. Autostart (opcional)
 
@@ -212,6 +212,10 @@ kore-mobile start --timeout 90
 ```
 
 Se o problema for no Termux, confira também se `python-psutil` está instalado (`python3 -c "import psutil"`), pois ele é necessário para o Kore rastrear o processo do Aether.
+
+### Aparece `{"ok": false, "error": "upstream_unavailable"}`
+
+Era o proxy respondendo antes de o OpenCode terminar de subir. Agora o app só abre a página quando o OpenCode está pronto (`/__kore/health` → `opencode_ready`) e, se a página for aberta antes disso, o proxy mostra uma tela "Iniciando o OpenCode..." com auto-reload em vez de JSON. Se persistir, veja `~/.local/share/Kore/mobile/opencode.log`.
 
 ### O daemon não sobe
 
