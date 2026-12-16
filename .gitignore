@@ -3,6 +3,17 @@ __pycache__/
 *.pyo
 .DS_Store
 *.log
+*.log.*
 settings.json
+app_settings.json
 opencode.db*
+opencode.json
+opencode.jsonc
+.opencode/
+agents/
+sessions/
 *.token
+*.key
+*.pem
+.env
+.env.*
