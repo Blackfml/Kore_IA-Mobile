@@ -120,6 +120,7 @@ public class MainActivity extends Activity {
                             @Override
                             public void run() {
                                 final boolean up = RuntimeManager.isOpencodeReady();
+                                final boolean proxyUp = up || RuntimeManager.isProxyUp();
                                 handler.post(new Runnable() {
                                     @Override
                                     public void run() {
@@ -138,7 +139,7 @@ public class MainActivity extends Activity {
                                             if (now - lastProxyDiagAt > 5000L) {
                                                 lastProxyDiagAt = now;
                                                 diag("opencode not ready yet (proxy="
-                                                        + RuntimeManager.isProxyUp() + ")");
+                                                        + proxyUp + ")");
                                             }
                                             handler.postDelayed(pollRunnable, PROXY_RECHECK_DELAY_MS);
                                         }
