@@ -8,7 +8,26 @@ Pacote do **Kore Mobile + OpenCode v2 + gateway + daemon** para rodar no **Termu
 - Não depende do APK.
 - Usa o OpenCode v2 instalado no Termux (`pkg install opencode`).
 
-## Instalação rápida
+## Instalação em um comando (recomendado)
+
+Atualiza o Termux, instala as dependências, o **OpenCode v2** e o **Kore**:
+
+```bash
+pkg install -y curl && curl -fsSL https://raw.githubusercontent.com/Blackfml/Kore_IA-Mobile/main/scripts/termux/bootstrap.sh | sh
+```
+
+Ao final:
+
+```bash
+kore-mobile start --timeout 90
+kore-mobile open
+```
+
+Opções: `--no-update` (pula `pkg update/upgrade`), `--no-opencode`, `--no-termux-api`,
+`--start` (inicia ao final), `--dir ~/Kore`, `--dry-run` (só mostra o plano).
+Ajuda: `bash scripts/termux/bootstrap.sh --help`.
+
+## Instalação manual (passo a passo)
 
 > **O OpenCode v2 é obrigatório.** O Kore não o inclui no Termux; instale pelo projeto
 > [Hope2333/opencode-termux](https://github.com/Hope2333/opencode-termux) antes de continuar.
@@ -34,15 +53,7 @@ kore-mobile open
 Se preferir instalar o OpenCode manualmente, baixe o `.deb` `opencode_*_aarch64.deb` da
 [página de releases](https://github.com/Hope2333/opencode-termux/releases): `pkg install -y ./opencode_<VER>_aarch64.deb`.
 
-### Instalador completo (bootstrap)
-
-Um comando faz tudo (dependências + OpenCode v2 + Kore):
-
-```bash
-curl -fsSL https://raw.githubusercontent.com/Blackfml/Kore_IA-Mobile/main/scripts/termux/bootstrap.sh | sh
-```
-
-Ou, dentro do repo: `bash scripts/termux/bootstrap.sh` (opções: `--dir`, `--no-opencode`, `--start`, `--help`).
+Dentro do repo clonado, o mesmo instalador roda como `bash scripts/termux/bootstrap.sh`.
 
 ## Documentação
 

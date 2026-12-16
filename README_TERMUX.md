@@ -15,11 +15,13 @@ Este pacote permite rodar o **Kore + OpenCode v2 + gateway + daemon** no própri
 
 ## 2. Preparar o Termux
 
-Abra o Termux e rode:
+**Atalho:** a [Opção C](#opção-c-instalação-em-um-comando-recomendado) instala tudo
+(Termux + dependências + OpenCode v2 + Kore) com um único comando. Se quiser fazer
+passo a passo, abra o Termux e rode:
 
 ```bash
 pkg update && pkg upgrade -y
-pkg install -y python python-psutil python-pillow bun git termux-api
+pkg install -y python python-psutil python-pillow bun git curl ca-certificates termux-api
 
 python3 -m pip install --upgrade pip
 python3 -m pip install curl_cffi
@@ -108,19 +110,25 @@ cd ~/Kore
 bash scripts/termux/install.sh
 ```
 
-### Opção C: instalador completo (bootstrap)
+### Opção C: instalação em um comando (recomendado)
 
-Um único comando instala as dependências, o **OpenCode v2** (se estiver faltando) e o Kore:
+Um único comando **atualiza o Termux** (`pkg update && pkg upgrade`), instala as
+dependências, o **OpenCode v2** (se estiver faltando) e o Kore:
 
 ```bash
-# dentro do repositório já clonado
-bash scripts/termux/bootstrap.sh
+# direto da internet (clona em ~/Kore e instala)
+pkg install -y curl && curl -fsSL https://raw.githubusercontent.com/Blackfml/Kore_IA-Mobile/main/scripts/termux/bootstrap.sh | sh
 
-# ou direto da internet (clona e instala)
-curl -fsSL https://raw.githubusercontent.com/Blackfml/Kore_IA-Mobile/main/scripts/termux/bootstrap.sh | sh
+# ou dentro do repositório já clonado
+bash scripts/termux/bootstrap.sh
 ```
 
-Opções úteis: `--dir ~/Kore`, `--no-opencode`, `--no-termux-api`, `--start`. Ajuda: `bash scripts/termux/bootstrap.sh --help`.
+Opções úteis: `--no-update` (pula a atualização do Termux), `--dir ~/Kore`,
+`--no-opencode`, `--no-termux-api`, `--start` (inicia ao final), `--dry-run`
+(só mostra o que será feito). Ajuda: `bash scripts/termux/bootstrap.sh --help`.
+
+Se o `curl` não existir no Termux, instale antes com `pkg install -y curl` (ou use
+`wget -qO- <url> | sh`).
 
 O `install.sh` valida os checksums dos binários Android arm64 (`aether-android-arm64` e `usque-android-arm64`), dá permissão de execução e cria o link `$PREFIX/bin/kore-mobile`. Ele também tenta instalar o OpenCode v2 automaticamente se o comando `opencode` não existir (use `KORE_SKIP_OPENCODE_INSTALL=1` para pular).
 

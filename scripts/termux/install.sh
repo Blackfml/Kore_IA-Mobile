@@ -41,7 +41,8 @@ done
 opencode_ok=0
 if command -v opencode >/dev/null 2>&1 || [ -x "$prefix/bin/opencode" ]; then
   oc_ver="$(opencode --version 2>/dev/null || true)"
-  case "$oc_ver" in
+  oc_num="$(printf '%s' "$oc_ver" | sed -n 's/.*\([0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\).*/\1/p' | head -n 1)"
+  case "$oc_num" in
     2.*) opencode_ok=1 ;;
     *) echo "Aviso: OpenCode encontrado, mas versão '$oc_ver' não é a v2 esperada." >&2 ;;
   esac
@@ -61,8 +62,9 @@ if [ "$opencode_ok" -ne 1 ]; then
     fi
     if command -v opencode >/dev/null 2>&1; then
       oc_ver="$(opencode --version 2>/dev/null || true)"
-      case "$oc_ver" in
-        2.*) opencode_ok=1; echo "OpenCode v$oc_ver instalado." ;;
+      oc_num="$(printf '%s' "$oc_ver" | sed -n 's/.*\([0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\).*/\1/p' | head -n 1)"
+      case "$oc_num" in
+        2.*) opencode_ok=1; echo "OpenCode v$oc_num instalado." ;;
       esac
     fi
     if [ "$opencode_ok" -ne 1 ]; then
