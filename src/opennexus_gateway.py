@@ -1954,14 +1954,20 @@ def unregister_provider(path: str | Path | None = None, port: int | None = None)
 
 
 def env_overrides(port: int | None = None) -> dict[str, str]:
-    """Return OpenAI-compatible environment variables pointing at this gateway."""
+    """Return opt-in Kore gateway markers (never overrides OpenAI/OpenCode URLs)."""
     p = port if port is not None else _running_port()
     return {
         "OPENNEXUS_GATEWAY_URL": f"http://{DEFAULT_HOST}:{p}/v1",
         "OPENNEXUS_GATEWAY_PORT": str(p),
-        "OPENAI_BASE_URL": f"http://{DEFAULT_HOST}:{p}/v1",
-        "OPENAI_API_KEY": "opennexus-local",
     }
+
+
+def _should_register_provider() -> bool:
+    """Register ``opennexus`` only inside Kore's own runtime or when explicitly enabled."""
+    return (
+        os.environ.get("KORE_APP", "").strip() == "1"
+        or os.environ.get("KORE_GATEWAY_REGISTER", "").strip() == "1"
+    )
 
 
 def start_for_mode() -> dict[str, Any]:
@@ -1990,6 +1996,9 @@ def start_for_mode() -> dict[str, Any]:
     if not healthy:
         stop()
         return {"ok": False, "error": f"Gateway em 127.0.0.1:{port} não respondeu /health em 3 s."}
+
+    if not _should_register_provider():
+        return {**status(), "registered": False, "register_skipped": True, "config_path": ""}
 
     reg = register_provider(port=port)
     if not reg.get("ok"):

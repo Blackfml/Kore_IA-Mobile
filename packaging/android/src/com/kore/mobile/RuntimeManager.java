@@ -24,7 +24,8 @@ public final class RuntimeManager {
     public static final int OPENCODE_PORT = 42989;
     public static final int DAEMON_PORT = 42990;
     public static final int GATEWAY_PORT = 4299;
-    private static final String RUNTIME_VERSION = "8";
+    private static final String RUNTIME_VERSION = "10";
+    private static final String DEFAULT_MODEL = "opencode/deepseek-v4.1-flash-free";
     private static final String TERMUX_PREFIX = "/data/data/com.termux/files/usr";
 
     public interface Progress {
@@ -130,7 +131,6 @@ public final class RuntimeManager {
             org.json.JSONObject root = new org.json.JSONObject(readText(cfgJson));
             String baseUrl = "http://127.0.0.1:" + GATEWAY_PORT + "/v1";
             boolean changed = false;
-            boolean hasOpennexus = false;
             for (String key : new String[] {"provider", "providers"}) {
                 org.json.JSONObject provider = root.optJSONObject(key);
                 if (provider == null) {
@@ -141,7 +141,6 @@ public final class RuntimeManager {
                 }
                 org.json.JSONObject opennexus = provider.optJSONObject("opennexus");
                 if (opennexus != null) {
-                    hasOpennexus = true;
                     org.json.JSONObject options = opennexus.optJSONObject(
                             "providers".equals(key) ? "settings" : "options");
                     if (options != null && options.has("baseURL")) {
@@ -150,8 +149,9 @@ public final class RuntimeManager {
                     }
                 }
             }
-            if (hasOpennexus && !root.has("model")) {
-                root.put("model", "opennexus/deepseek-v4.1-flash-free");
+            String model = root.optString("model", "");
+            if (!root.has("model") || model.startsWith("opennexus/")) {
+                root.put("model", DEFAULT_MODEL);
                 changed = true;
             }
             if (!root.has("default_agent")
@@ -322,6 +322,7 @@ public final class RuntimeManager {
         env.put("SSL_CERT_FILE", new File(usr, "etc/tls/cert.pem").getAbsolutePath());
         env.put("KORE_DATA_HOME", new File(home, ".local/share").getAbsolutePath());
         env.put("KORE_OPENCODE_CONFIG_DIR", config.getAbsolutePath());
+        env.put("KORE_APP", "1");
         env.put("KORE_OPENCODE_DATA_DIR", data.getAbsolutePath());
         env.put("XDG_CONFIG_HOME", new File(home, ".config/opencode1").getAbsolutePath());
         env.put("XDG_DATA_HOME", new File(home, ".local/share/opencode1").getAbsolutePath());

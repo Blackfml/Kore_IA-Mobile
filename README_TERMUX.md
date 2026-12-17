@@ -177,7 +177,7 @@ O proxy escuta só em `127.0.0.1`. Para acesso remoto use SSH ou `adb forward` c
 - Logs: `~/.local/share/Kore/mobile/mobile.log`, `opencode.log`, `daemon.log` e `~/.local/share/Kore/logs/`
 - Segredos locais (criados com permissão 600): `mobile/opencode_password` e `mobile/access.token`
 
-Para trocar o modelo/provider, edite `~/.config/opencode1/opencode/opencode.json(c)` ou configure pela interface. O gateway local registra **apenas** o provider `opennexus` (do Kore); o provider nativo `opencode` e os demais providers do seu config não são alterados. O arquivo `src/kore_providers_defaults.json` deste pacote veio com a chave do provider XingChi substituída por `COLOQUE_SUA_CHAVE_AQUI`; coloque sua própria chave se quiser usar esse provider.
+Para trocar o modelo/provider, edite `~/.config/opencode1/opencode/opencode.json(c)` ou configure pela interface. O provider nativo `opencode` é o principal (ex.: `opencode/deepseek-v4.1-flash-free`). O gateway local **não mexe mais** no seu config do OpenCode no Termux: ele só registra o provider `opennexus` (do Kore) quando roda dentro do APK (`KORE_APP=1`) ou com `KORE_GATEWAY_REGISTER=1` explícito. Também não sobrescreve `OPENAI_BASE_URL`/`OPENAI_API_KEY` do ambiente. O arquivo `src/kore_providers_defaults.json` deste pacote veio com a chave do provider XingChi substituída por `COLOQUE_SUA_CHAVE_AQUI`; coloque sua própria chave se quiser usar esse provider.
 
 ## 6. Autostart (opcional)
 

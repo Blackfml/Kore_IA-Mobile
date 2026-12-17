@@ -17,8 +17,8 @@ SRC_JAVA = PACKAGING / "src"
 MANIFEST = PACKAGING / "AndroidManifest.xml"
 DIST = PROJECT / "dist"
 OUTPUT = DIST / "Kore.apk"
-VERSION_CODE = 13
-VERSION_NAME = "1.0.12"
+VERSION_CODE = 15
+VERSION_NAME = "1.0.14"
 TERMUX_PREFIX = Path(os.environ.get("PREFIX") or sys.prefix)
 HOME = Path.home()
 
@@ -58,36 +58,9 @@ STDLIB_EXCLUDE = {
     "pydoc_data",
 }
 
-GATEWAY_MODELS = (
-    "hy4-flash-free",
-    "big-pickle",
-    "deepseek-v4.1-flash-free",
-    "flint-v1.1-free",
-    "iceman-free",
-    "mimo-v2.6-flash-free",
-    "muse-ember-1.1-free",
-    "nemotron-3.5-lightning-free",
-    "nemotron-3.5-super-vl-free",
-    "subq-savant-1.4-free",
-    "tidepool-alpha-free",
-    "minimax-m2.5-free",
-    "glm-4.5-air-free",
-)
-
 DEFAULT_CONFIG = {
     "$schema": "https://opencode.ai/config.json",
-    "provider": {
-        "opennexus": {
-            "npm": "@ai-sdk/openai-compatible",
-            "name": "OpenNexus Local Gateway",
-            "options": {
-                "baseURL": "http://127.0.0.1:4299/v1",
-                "apiKey": "kore-local-gateway",
-            },
-            "models": {model: {"name": model} for model in GATEWAY_MODELS},
-        }
-    },
-    "model": "opennexus/deepseek-v4.1-flash-free",
+    "model": "opencode/deepseek-v4.1-flash-free",
     "default_agent": "ayron",
 }
 
